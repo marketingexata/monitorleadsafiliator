@@ -53,6 +53,21 @@ a.wa:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(95,211,176,.45)
 .undo:hover{box-shadow:none;transform:none;color:var(--ink)}
 .empty{padding:36px;text-align:center;color:var(--mute)}
 #more{display:block;margin:16px auto}
+.tools{display:flex;gap:8px}
+.sec{background:rgba(255,255,255,.8);color:var(--ink);border:1px solid rgba(160,170,210,.35)}
+.sec:hover{box-shadow:0 6px 16px rgba(123,140,255,.2)}
+.note{max-width:240px;white-space:pre-wrap;word-break:break-word;font-size:13.5px}
+.mute{color:var(--mute)}
+.ed{padding:3px 10px;font-size:12px;margin-top:4px;background:rgba(123,140,255,.14);color:#4a58c4;box-shadow:none}
+.modal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.5);backdrop-filter:blur(8px);z-index:55;opacity:0;pointer-events:none;transition:opacity .3s}
+.modal.on{opacity:1;pointer-events:auto}
+.mcard{width:min(440px,92vw);padding:22px;transform:translateY(16px) scale(.97);transition:transform .3s}
+.modal.on .mcard{transform:none}
+.mcard h3{margin:0 0 10px;font-size:17px}
+textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid rgba(160,170,210,.35);border-radius:12px;background:rgba(255,255,255,.8);resize:vertical}
+textarea:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px rgba(123,140,255,.18)}
+.mrow{display:flex;gap:8px;margin-top:12px}
+.ghost{background:rgba(255,255,255,.8);color:var(--ink);border:1px solid rgba(160,170,210,.35)}
 /* loader */
 #ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.55);backdrop-filter:blur(8px);z-index:50;opacity:0;pointer-events:none;transition:opacity .35s}
 #ov.on{opacity:1;pointer-events:auto}
@@ -94,6 +109,7 @@ a.wa:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(95,211,176,.45)
 <div class="wrap">
  <header>
   <div><h1>Dashboard Penerima</h1><div class="sub"><i class="live"></i><span id="upd">Menyiapkan…</span></div></div>
+  <div class="tools"><button class="sec" id="xl">⬇ Excel</button><button class="sec" id="im">🖼 Gambar rangkuman</button></div>
  </header>
  <div class="stats">
   <div class="stat glass"><span>Total</span><b id="sT">0</b></div>
@@ -109,7 +125,7 @@ a.wa:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(95,211,176,.45)
  </div>
  <div class="tbl glass">
   <table>
-   <thead><tr><th>Nama</th><th>WhatsApp</th><th>Daerah di Jepang</th><th>Referal dari</th><th>Status</th></tr></thead>
+   <thead><tr><th>Nama</th><th>WhatsApp</th><th>Daerah di Jepang</th><th>Referal dari</th><th>Status</th><th>Catatan</th></tr></thead>
    <tbody id="tb"></tbody>
   </table>
  </div>
@@ -125,8 +141,14 @@ a.wa:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(95,211,176,.45)
  <div class="mini"><svg viewBox="0 0 120 120"><circle class="trk" cx="60" cy="60" r="50"/><circle class="ring" cx="60" cy="60" r="50" pathLength="100"/></svg><div class="orbit"></div><div class="pct">0</div></div>
  <div class="lt"><span class="lbl">Memperbarui</span><span class="dots"></span></div>
 </div>
+<div id="nm" class="modal"><div class="mcard glass">
+ <h3 id="nmT">Catatan</h3>
+ <textarea id="nmTx" rows="5" maxlength="1000" placeholder="Tulis catatan untuk penerima ini…"></textarea>
+ <div class="mrow"><button class="ghost" id="nmD">Hapus</button><span style="flex:1"></span><button class="ghost" id="nmX">Batal</button><button id="nmS">Simpan</button></div>
+</div></div>
 <div id="toast"></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbyLu5nObu6JPRA8VdOKoYRsMItpdHByFXIqGQR9eTw7lgbmrJYnYD5iVo6aT8p3L0N-/exec'; // URL deploy Apps Script (berakhiran /exec)
 const REFRESH_MS = 15000, PAGE = 100;
@@ -205,7 +227,7 @@ function filtered(){
   return data.filter(x =>
     (!d || x.daerah.trim()===d) && (!r || x.ref.trim()===r) &&
     (!s || (s==='sudah')===x.done) &&
-    (!q || [x.nama,x.wa,x.p,x.daerah,x.ref].join(' ').toLowerCase().includes(q)));
+    (!q || [x.nama,x.wa,x.p,x.daerah,x.ref,x.note].join(' ').toLowerCase().includes(q)));
 }
 function render(anim){
   count($('sT'), data.length);
@@ -216,8 +238,9 @@ function render(anim){
     const wa = x.p ? '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/'+x.p+'" data-k="'+esc(x.key)+'">+'+x.p+'</a>'
                    : '<span class="bad">Nomor tidak valid: '+esc(x.wa||'kosong')+'</span>';
     const st = x.done ? '<span class="chip ok">✔ Sudah dihubungi'+(x.admin?' · '+esc(x.admin):'')+'</span><button class="undo" data-u="'+esc(x.key)+'">Batalkan</button>' : '<span class="chip">Belum</span>';
-    return '<tr data-k="'+esc(x.key)+'" class="'+(x.done?'done ':'')+(anim&&i<14?'in':'')+'" style="--i:'+i+'"><td data-l="Nama">'+esc(x.nama)+'</td><td data-l="WhatsApp">'+wa+'</td><td data-l="Daerah">'+esc(x.daerah)+'</td><td data-l="Referal">'+esc(x.ref)+'</td><td data-l="Status">'+st+'</td></tr>';
-  }).join('') : '<tr><td colspan="5" class="empty">Tidak ada data yang cocok.</td></tr>';
+    const nt = '<td data-l="Catatan"><div class="note" title="'+esc(x.note?(x.noteBy||'')+' '+(x.noteAt||''):'')+'">'+(x.note?esc(x.note):'<span class="mute">—</span>')+'</div><button class="ed" data-n="'+esc(x.key)+'">'+(x.note?'✎ Edit':'+ Catatan')+'</button></td>';
+    return '<tr data-k="'+esc(x.key)+'" class="'+(x.done?'done ':'')+(anim&&i<14?'in':'')+'" style="--i:'+i+'"><td data-l="Nama">'+esc(x.nama)+'</td><td data-l="WhatsApp">'+wa+'</td><td data-l="Daerah">'+esc(x.daerah)+'</td><td data-l="Referal">'+esc(x.ref)+'</td><td data-l="Status">'+st+'</td>'+nt+'</tr>';
+  }).join('') : '<tr><td colspan="6" class="empty">Tidak ada data yang cocok.</td></tr>';
   $('more').hidden = f.length <= shown;
 }
 async function send(action, key){
@@ -233,11 +256,82 @@ async function send(action, key){
 $('tb').addEventListener('click', e => {
   const a = e.target.closest('a.wa'); if(a) send('mark', a.dataset.k);
   const u = e.target.closest('.undo'); if(u) send('unmark', u.dataset.u);
+  const n = e.target.closest('[data-n]'); if(n) openNote(n.dataset.n);
 });
 ['q','fd','fr','fs'].forEach(id => $(id).addEventListener('input', () => { shown = PAGE; render(true); }));
 $('more').onclick = () => { shown += PAGE; render(false); };
 $('rf').onclick = () => load(true);
 setInterval(() => { if(!document.hidden) load(false); }, REFRESH_MS);
+
+// ===== Catatan =====
+let curKey = null;
+function openNote(key){ const x = data.find(i=>i.key===key); if(!x) return; curKey = key;
+  $('nmT').textContent = 'Catatan · ' + x.nama; $('nmTx').value = x.note || ''; $('nmD').style.display = x.note ? '' : 'none';
+  $('nm').classList.add('on'); setTimeout(() => $('nmTx').focus(), 200); }
+const closeNote = () => $('nm').classList.remove('on');
+async function post(label, body, onFail){
+  while(busy) await wait(100);
+  busy = true; L.start(label, false);
+  try{ await fetch(API_URL,{method:'POST',body:JSON.stringify(body)}); L.done(); }
+  catch(e){ L.done(); onFail(); toast('Gagal menyimpan'); }
+  busy = false;
+}
+async function saveNote(clear){
+  const x = data.find(i=>i.key===curKey); if(!x) return;
+  const note = clear ? '' : $('nmTx').value.trim(), admin = getAdmin(), old = [x.note, x.noteBy];
+  x.note = note; x.noteBy = note ? admin : ''; closeNote(); render(false);
+  await post(note ? 'Menyimpan catatan' : 'Menghapus catatan', {action:'note', key:x.key, note, admin}, () => { x.note=old[0]; x.noteBy=old[1]; render(false); });
+}
+$('nmS').onclick = () => saveNote(false); $('nmD').onclick = () => saveNote(true); $('nmX').onclick = closeNote;
+$('nm').addEventListener('click', e => { if(e.target.id==='nm') closeNote(); });
+
+// ===== Export Excel =====
+function exportXlsx(){
+  if(!window.XLSX){ toast('Library Excel belum termuat, coba lagi'); return; }
+  const rows = filtered().map(x => ({'Nama':x.nama,'WhatsApp':x.p?'+'+x.p:x.wa,'Daerah di Jepang':x.daerah,'Referal dari':x.ref,
+    'Status':x.done?'Sudah dihubungi':'Belum','Dihubungi oleh':x.admin||'','Waktu dihubungi':x.waktu||'','Catatan':x.note||''}));
+  if(!rows.length){ toast('Tidak ada data untuk diekspor'); return; }
+  const ws = XLSX.utils.json_to_sheet(rows); ws['!cols'] = [24,18,20,18,16,16,20,40].map(w=>({wch:w}));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Penerima');
+  XLSX.writeFile(wb, 'penerima-' + new Date().toISOString().slice(0,10) + '.xlsx');
+  toast('Excel diunduh (' + rows.length + ' baris)');
+}
+
+// ===== Export gambar rangkuman =====
+function exportImg(){
+  const f = filtered(), n = f.length; if(!n){ toast('Tidak ada data untuk dirangkum'); return; }
+  const done = f.filter(x=>x.done).length, pend = n-done, pc = Math.round(done/n*100);
+  const inv = f.filter(x=>!x.p).length, nts = f.filter(x=>x.note).length;
+  const top = k => { const m={}; f.forEach(x=>{ const v=x[k].trim()||'(kosong)'; m[v]=(m[v]||0)+1; }); return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([a,b])=>a+' ('+b+')').join(', '); };
+  const dt = new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const fl = [$('fd').value&&'daerah '+$('fd').value, $('fr').value&&'referal '+$('fr').value, $('fs').value&&'status '+$('fs').value, $('q').value&&'kata "'+$('q').value+'"'].filter(Boolean);
+  const paras = [
+    'Per '+dt+', terdapat '+n+' penerima'+(fl.length?' dengan filter '+fl.join(', '):'')+'.',
+    done+' orang ('+pc+'%) sudah dihubungi lewat WhatsApp, dan '+pend+' orang masih menunggu untuk dihubungi.',
+    'Daerah terbanyak di Jepang: '+top('daerah')+'.',
+    'Referal teratas: '+top('ref')+'.',
+    nts+' penerima punya catatan'+(inv?', dan '+inv+' nomor WhatsApp perlu dicek karena formatnya tidak valid':'')+'.'];
+  const W=1080, pad=80, mw=W-pad*2, F='system-ui,-apple-system,"Segoe UI",sans-serif';
+  const c = document.createElement('canvas'); let g = c.getContext('2d'); g.font = '30px '+F;
+  const wrap = t => { const o=[]; let l=''; t.split(' ').forEach(w=>{ const tt=l?l+' '+w:w; if(g.measureText(tt).width>mw&&l){o.push(l);l=w;} else l=tt; }); o.push(l); return o; };
+  const blocks = paras.map(wrap), H = 440 + blocks.reduce((a,b)=>a+b.length*44+22,0);
+  c.width = W; c.height = H; g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0,0,W,H);
+  [[100,100,420,'#cfd8ff'],[W-60,H*.45,380,'#c9f3e3'],[W*.3,H-40,360,'#ffe3d3']].forEach(([x,y,r,col])=>{ const gr=g.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,col); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,W,H); });
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.strokeStyle = 'rgba(190,200,240,.8)'; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(40,40,W-80,H-80,36); g.fill(); g.stroke();
+  g.fillStyle = '#1d2433'; g.font = 'bold 54px '+F; g.fillText('Rangkuman Penerima', pad, 135);
+  g.fillStyle = '#6b7488'; g.font = '26px '+F; g.fillText(dt, pad, 180);
+  g.fillStyle = '#e6e9ff'; g.beginPath(); g.roundRect(pad,220,mw,28,14); g.fill();
+  const gr = g.createLinearGradient(pad,0,pad+mw,0); gr.addColorStop(0,'#7b8cff'); gr.addColorStop(1,'#5fd3b0');
+  g.fillStyle = gr; g.beginPath(); g.roundRect(pad,220,Math.max(28,mw*pc/100),28,14); g.fill();
+  g.fillStyle = '#1d2433'; g.font = 'bold 32px '+F; g.fillText(pc+'% sudah dihubungi', pad, 300);
+  g.font = '30px '+F; let y = 370;
+  blocks.forEach(b => { b.forEach(l => { g.fillText(l, pad, y); y += 44; }); y += 22; });
+  g.fillStyle = '#6b7488'; g.font = '22px '+F; g.fillText('Dibuat dari Dashboard Penerima', pad, H-70);
+  c.toBlob(b => { const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='rangkuman-penerima-'+new Date().toISOString().slice(0,10)+'.png'; a.click(); toast('Gambar rangkuman diunduh'); });
+}
+$('xl').onclick = exportXlsx; $('im').onclick = exportImg;
 load(true);
 </script>
 </body>
