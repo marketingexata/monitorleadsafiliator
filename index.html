@@ -32,7 +32,7 @@ input:focus,select:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px 
 button{cursor:pointer;font-weight:600;background:linear-gradient(135deg,#8c9bff,#a9b6ff);color:#fff;border:0}
 button:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(123,140,255,.35)}
 button:active{transform:scale(.97)}
-.tbl{overflow:hidden}
+.tbl{overflow-x:auto}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:13px 16px;vertical-align:middle}
 th{font-size:12.5px;color:var(--mute);font-weight:600;background:rgba(255,255,255,.4)}
@@ -68,6 +68,19 @@ textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid rgba(160,170
 textarea:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px rgba(123,140,255,.18)}
 .mrow{display:flex;gap:8px;margin-top:12px}
 .ghost{background:rgba(255,255,255,.8);color:var(--ink);border:1px solid rgba(160,170,210,.35)}
+.pf{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.cf{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;font-size:13.5px;font-weight:600;background:rgba(255,255,255,.7);color:var(--ink);border:1px solid rgba(160,170,210,.3);border-radius:999px}
+.cf i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.cf b{background:rgba(160,170,210,.18);border-radius:999px;padding:0 8px;font-size:12px}
+.cf.on{background:color-mix(in srgb,var(--c) 30%,#fff);border-color:var(--c)}
+.rh{margin:0 0 8px;color:var(--mute);font-size:13.5px}.rh b{color:var(--ink)}
+.rcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.rcard{cursor:pointer;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.6);backdrop-filter:blur(14px);border:1px solid var(--edge);border-top:4px solid var(--c);box-shadow:var(--sh);transition:transform .2s}
+.rcard:hover{transform:translateY(-3px)}
+.rcard span{display:block;font-size:12.5px;color:var(--mute)}
+.rcard b{font-size:26px;letter-spacing:-.02em}
+.rcard.in{animation:in .45s both;animation-delay:calc(var(--i)*40ms)}
+.ps{padding:6px 10px;border-radius:999px;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--c,#fff) 30%,#fff);max-width:180px}
 /* loader */
 #ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.55);backdrop-filter:blur(8px);z-index:50;opacity:0;pointer-events:none;transition:opacity .35s}
 #ov.on{opacity:1;pointer-events:auto}
@@ -116,16 +129,18 @@ textarea:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px rgba(123,1
   <div class="stat glass"><span>Belum dihubungi</span><b id="sB">0</b></div>
   <div class="stat glass y"><span>Sudah dihubungi</span><b id="sS">0</b></div>
  </div>
+ <div class="pf" id="pf"></div>
  <div class="bar glass">
   <input id="q" type="search" placeholder="Cari nama, nomor, daerah, referal…" aria-label="Cari">
   <select id="fd" aria-label="Daerah di Jepang"></select>
   <select id="fr" aria-label="Kode referal"></select>
-  <select id="fs" aria-label="Status"><option value="">Semua status</option><option value="belum">Belum dihubungi</option><option value="sudah">Sudah dihubungi</option></select>
+  <select id="fs" aria-label="Status"><option value="">Semua kontak WA</option><option value="belum">Belum dihubungi</option><option value="sudah">Sudah dihubungi</option></select>
   <button id="rf">Muat ulang</button>
  </div>
+ <div id="rc"></div>
  <div class="tbl glass">
   <table>
-   <thead><tr><th>Nama</th><th>WhatsApp</th><th>Daerah di Jepang</th><th>Referal dari</th><th>Status</th><th>Catatan</th></tr></thead>
+   <thead><tr><th>Nama</th><th>WhatsApp</th><th>Daerah di Jepang</th><th>Referal dari</th><th>Status WA</th><th>Progres</th><th>Catatan</th></tr></thead>
    <tbody id="tb"></tbody>
   </table>
  </div>
@@ -150,10 +165,13 @@ textarea:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px rgba(123,1
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbyLu5nObu6JPRA8VdOKoYRsMItpdHByFXIqGQR9eTw7lgbmrJYnYD5iVo6aT8p3L0N-/exec'; // URL deploy Apps Script (berakhiran /exec)
+const API_URL = 'PASTE_URL_WEB_APP_DI_SINI'; // URL deploy Apps Script (berakhiran /exec)
 const REFRESH_MS = 15000, PAGE = 100;
 let data = [], shown = PAGE, busy = false, first = true;
 const $ = id => document.getElementById(id);
+const ST = [{k:'hadir',l:'Konfirmasi kehadiran',c:'#5fd3b0'},{k:'link',l:'Kirim link registrasi',c:'#7b8cff'},{k:'manual',l:'Sedang isi form manual',c:'#ffb27a'},{k:'tidak',l:'Tidak bisa datang',c:'#ff8fa3'},{k:'salah',l:'Nomor salah',c:'#b39ddb'},{k:'lain',l:'Alasan lain',c:'#9aa5b8'}];
+let fp = '';
+const stOf = k => ST.find(s => s.k === k), labelOf = k => stOf(k) ? stOf(k).l : '';
 
 // ===== Loader dengan persentase =====
 const L = {
@@ -226,21 +244,23 @@ function filtered(){
   const q=$('q').value.toLowerCase().trim(), d=$('fd').value, r=$('fr').value, s=$('fs').value;
   return data.filter(x =>
     (!d || x.daerah.trim()===d) && (!r || x.ref.trim()===r) &&
-    (!s || (s==='sudah')===x.done) &&
+    (!s || (s==='sudah')===x.done) && (!fp || (x.prog||'none')===fp) &&
     (!q || [x.nama,x.wa,x.p,x.daerah,x.ref,x.note].join(' ').toLowerCase().includes(q)));
 }
 function render(anim){
   count($('sT'), data.length);
   count($('sS'), data.filter(x=>x.done).length);
   count($('sB'), data.filter(x=>!x.done).length);
+  renderChips(); renderRef(anim);
   const f = filtered(), part = f.slice(0, shown);
   $('tb').innerHTML = part.length ? part.map((x,i) => {
     const wa = x.p ? '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/'+x.p+'" data-k="'+esc(x.key)+'">+'+x.p+'</a>'
                    : '<span class="bad">Nomor tidak valid: '+esc(x.wa||'kosong')+'</span>';
     const st = x.done ? '<span class="chip ok">✔ Sudah dihubungi'+(x.admin?' · '+esc(x.admin):'')+'</span><button class="undo" data-u="'+esc(x.key)+'">Batalkan</button>' : '<span class="chip">Belum</span>';
+    const ps = '<td data-l="Progres"><select class="ps" data-p="'+esc(x.key)+'" style="'+(x.prog&&stOf(x.prog)?'--c:'+stOf(x.prog).c:'')+'"><option value="">Pilih status</option>'+ST.map(s=>'<option value="'+s.k+'"'+(x.prog===s.k?' selected':'')+'>'+s.l+'</option>').join('')+'</select></td>';
     const nt = '<td data-l="Catatan"><div class="note" title="'+esc(x.note?(x.noteBy||'')+' '+(x.noteAt||''):'')+'">'+(x.note?esc(x.note):'<span class="mute">—</span>')+'</div><button class="ed" data-n="'+esc(x.key)+'">'+(x.note?'✎ Edit':'+ Catatan')+'</button></td>';
-    return '<tr data-k="'+esc(x.key)+'" class="'+(x.done?'done ':'')+(anim&&i<14?'in':'')+'" style="--i:'+i+'"><td data-l="Nama">'+esc(x.nama)+'</td><td data-l="WhatsApp">'+wa+'</td><td data-l="Daerah">'+esc(x.daerah)+'</td><td data-l="Referal">'+esc(x.ref)+'</td><td data-l="Status">'+st+'</td>'+nt+'</tr>';
-  }).join('') : '<tr><td colspan="6" class="empty">Tidak ada data yang cocok.</td></tr>';
+    return '<tr data-k="'+esc(x.key)+'" class="'+(x.done?'done ':'')+(anim&&i<14?'in':'')+'" style="--i:'+i+'"><td data-l="Nama">'+esc(x.nama)+'</td><td data-l="WhatsApp">'+wa+'</td><td data-l="Daerah">'+esc(x.daerah)+'</td><td data-l="Referal">'+esc(x.ref)+'</td><td data-l="Status">'+st+'</td>'+ps+nt+'</tr>';
+  }).join('') : '<tr><td colspan="7" class="empty">Tidak ada data yang cocok.</td></tr>';
   $('more').hidden = f.length <= shown;
 }
 async function send(action, key){
@@ -261,7 +281,36 @@ $('tb').addEventListener('click', e => {
 ['q','fd','fr','fs'].forEach(id => $(id).addEventListener('input', () => { shown = PAGE; render(true); }));
 $('more').onclick = () => { shown += PAGE; render(false); };
 $('rf').onclick = () => load(true);
-setInterval(() => { if(!document.hidden) load(false); }, REFRESH_MS);
+setInterval(() => { if(!document.hidden && document.activeElement.tagName !== 'SELECT' && !$('nm').classList.contains('on')) load(false); }, REFRESH_MS);
+
+// ===== Progres / status =====
+function renderChips(){
+  const keep = fp; fp = ''; const base = filtered(); fp = keep;
+  const cnt = {}; base.forEach(x => { const k = x.prog||'none'; cnt[k] = (cnt[k]||0)+1; });
+  const items = [{k:'',l:'Semua',n:base.length,c:'#7b8cff'},{k:'none',l:'Belum ada status',n:cnt.none||0,c:'#c3cad8'}].concat(ST.map(s=>({k:s.k,l:s.l,n:cnt[s.k]||0,c:s.c})));
+  $('pf').innerHTML = items.map(i => '<button class="cf'+(fp===i.k?' on':'')+'" data-f="'+i.k+'" style="--c:'+i.c+'"><i></i>'+i.l+'<b>'+i.n+'</b></button>').join('');
+}
+function renderRef(anim){
+  const r = $('fr').value, box = $('rc'); if(!r){ box.innerHTML = ''; return; }
+  const rs = data.filter(x => x.ref.trim() === r), cnt = {}; rs.forEach(x => { const k = x.prog||'none'; cnt[k] = (cnt[k]||0)+1; });
+  const items = [{k:'none',l:'Belum ada status',c:'#c3cad8'}].concat(ST);
+  box.innerHTML = '<div class="rh">Referal <b>'+esc(r)+'</b> · '+rs.length+' penerima</div><div class="rcs">' +
+    items.map((i,n) => '<div class="rcard'+(anim?' in':'')+'" data-f="'+i.k+'" style="--c:'+i.c+';--i:'+n+'"><span>'+i.l+'</span><b data-n="'+(cnt[i.k]||0)+'">'+(anim?0:(cnt[i.k]||0))+'</b></div>').join('') + '</div>';
+  if(anim) box.querySelectorAll('b[data-n]').forEach(b => count(b, +b.dataset.n));
+}
+function progSentence(f){
+  const p = ST.map(s => [s, f.filter(x => x.prog===s.k).length]).filter(a => a[1]).map(a => a[1]+' '+a[0].l.toLowerCase());
+  return p.length ? 'Progres: ' + p.join(', ') + '.' : 'Belum ada penerima yang diberi status progres.';
+}
+async function setProg(key, val){
+  const x = data.find(i => i.key===key); if(!x) return;
+  const admin = getAdmin(), old = [x.prog, x.progBy]; x.prog = val; x.progBy = val ? admin : ''; render(false);
+  if(val === 'lain'){ openNote(key); toast('Tulis alasannya di catatan'); }
+  await post(val ? 'Menyimpan status' : 'Menghapus status', {action:'progress', key, status:val, label:labelOf(val), admin}, () => { x.prog=old[0]; x.progBy=old[1]; render(false); });
+}
+$('tb').addEventListener('change', e => { const p = e.target.closest('.ps'); if(p) setProg(p.dataset.p, p.value); });
+const pick = e => { const b = e.target.closest('[data-f]'); if(!b) return; fp = (b.dataset.f===fp && fp!=='') ? '' : b.dataset.f; render(false); };
+$('pf').addEventListener('click', pick); $('rc').addEventListener('click', pick);
 
 // ===== Catatan =====
 let curKey = null;
@@ -289,7 +338,7 @@ $('nm').addEventListener('click', e => { if(e.target.id==='nm') closeNote(); });
 function exportXlsx(){
   if(!window.XLSX){ toast('Library Excel belum termuat, coba lagi'); return; }
   const rows = filtered().map(x => ({'Nama':x.nama,'WhatsApp':x.p?'+'+x.p:x.wa,'Daerah di Jepang':x.daerah,'Referal dari':x.ref,
-    'Status':x.done?'Sudah dihubungi':'Belum','Dihubungi oleh':x.admin||'','Waktu dihubungi':x.waktu||'','Catatan':x.note||''}));
+    'Status':x.done?'Sudah dihubungi':'Belum','Progres':labelOf(x.prog),'Dihubungi oleh':x.admin||'','Waktu dihubungi':x.waktu||'','Catatan':x.note||''}));
   if(!rows.length){ toast('Tidak ada data untuk diekspor'); return; }
   const ws = XLSX.utils.json_to_sheet(rows); ws['!cols'] = [24,18,20,18,16,16,20,40].map(w=>({wch:w}));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Penerima');
@@ -310,6 +359,7 @@ function exportImg(){
     done+' orang ('+pc+'%) sudah dihubungi lewat WhatsApp, dan '+pend+' orang masih menunggu untuk dihubungi.',
     'Daerah terbanyak di Jepang: '+top('daerah')+'.',
     'Referal teratas: '+top('ref')+'.',
+    progSentence(f),
     nts+' penerima punya catatan'+(inv?', dan '+inv+' nomor WhatsApp perlu dicek karena formatnya tidak valid':'')+'.'];
   const W=1080, pad=80, mw=W-pad*2, F='system-ui,-apple-system,"Segoe UI",sans-serif';
   const c = document.createElement('canvas'); let g = c.getContext('2d'); g.font = '30px '+F;
