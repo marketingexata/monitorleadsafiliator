@@ -169,7 +169,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbyLu5nObu6JPRA8VdOKoYRs
 const REFRESH_MS = 15000, PAGE = 100;
 let data = [], shown = PAGE, busy = false, first = true;
 const $ = id => document.getElementById(id);
-const ST = [{k:'hadir',l:'Konfirmasi kehadiran',c:'#5fd3b0'},{k:'link',l:'Kirim link registrasi',c:'#7b8cff'},{k:'manual',l:'Sedang isi form manual',c:'#ffb27a'},{k:'tidak',l:'Tidak bisa datang',c:'#ff8fa3'},{k:'salah',l:'Nomor salah',c:'#b39ddb'},{k:'lain',l:'Alasan lain',c:'#9aa5b8'}];
+const ST = [{k:'hadir',l:'Konfirmasi kehadiran',c:'#5fd3b0'},{k:'link',l:'Kirim link registrasi',c:'#7b8cff'},{k:'manual',l:'Sedang isi form manual',c:'#ffb27a'},{k:'formdone',l:'Sudah isi form manual',c:'#6ec6e6'},{k:'regdone',l:'Registrasi done',c:'#4cc38a'},{k:'bingung',l:'Tidak tahu harus diambil',c:'#f0a6ca'},{k:'tidak',l:'Tidak bisa datang',c:'#ff8fa3'},{k:'salah',l:'Nomor salah',c:'#b39ddb'},{k:'lain',l:'Alasan lain',c:'#9aa5b8'}];
 let fp = '';
 const stOf = k => ST.find(s => s.k === k), labelOf = k => stOf(k) ? stOf(k).l : '';
 
