@@ -81,6 +81,10 @@ textarea:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px rgba(123,1
 .rcard b{font-size:26px;letter-spacing:-.02em}
 .rcard.in{animation:in .45s both;animation-delay:calc(var(--i)*40ms)}
 .ps{padding:6px 10px;border-radius:999px;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--c,#fff) 30%,#fff);max-width:180px}
+.tabs{display:inline-flex;gap:4px;padding:5px;margin-bottom:14px;border-radius:999px}
+.tab{padding:8px 22px;border-radius:999px;background:transparent;color:var(--mute);box-shadow:none;transition:all .3s}
+.tab:hover{box-shadow:none;transform:none;color:var(--ink)}
+.tab.on{background:linear-gradient(135deg,#8c9bff,#a9b6ff);color:#fff;box-shadow:0 4px 12px rgba(123,140,255,.35)}
 /* loader */
 #ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.55);backdrop-filter:blur(8px);z-index:50;opacity:0;pointer-events:none;transition:opacity .35s}
 #ov.on{opacity:1;pointer-events:auto}
@@ -121,9 +125,10 @@ textarea:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px rgba(123,1
 
 <div class="wrap">
  <header>
-  <div><h1>Dashboard Penerima</h1><div class="sub"><i class="live"></i><span id="upd">Menyiapkan…</span></div></div>
+  <div><h1 id="ttl">Dashboard Penerima</h1><div class="sub"><i class="live"></i><span id="upd">Menyiapkan…</span></div></div>
   <div class="tools"><button class="sec" id="xl">⬇ Excel</button><button class="sec" id="im">🖼 Gambar rangkuman</button></div>
  </header>
+ <div class="tabs glass" id="tabs"><button class="tab on" data-s="">Penerima</button><button class="tab" data-s="pendaftar">Pendaftar</button></div>
  <div class="stats">
   <div class="stat glass"><span>Total</span><b id="sT">0</b></div>
   <div class="stat glass"><span>Belum dihubungi</span><b id="sB">0</b></div>
@@ -165,12 +170,13 @@ textarea:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px rgba(123,1
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbyLu5nObu6JPRA8VdOKoYRsMItpdHByFXIqGQR9eTw7lgbmrJYnYD5iVo6aT8p3L0N-/exec'; // URL deploy Apps Script (berakhiran /exec)
+const API_URL = 'PASTE_URL_WEB_APP_DI_SINI'; // URL deploy Apps Script (berakhiran /exec)
 const REFRESH_MS = 15000, PAGE = 100;
 let data = [], shown = PAGE, busy = false, first = true;
 const $ = id => document.getElementById(id);
 const ST = [{k:'hadir',l:'Konfirmasi kehadiran',c:'#5fd3b0'},{k:'link',l:'Kirim link registrasi',c:'#7b8cff'},{k:'manual',l:'Sedang isi form manual',c:'#ffb27a'},{k:'formdone',l:'Sudah isi form manual',c:'#6ec6e6'},{k:'regdone',l:'Registrasi done',c:'#4cc38a'},{k:'bingung',l:'Tidak tahu harus diambil',c:'#f0a6ca'},{k:'tidak',l:'Tidak bisa datang',c:'#ff8fa3'},{k:'salah',l:'Nomor salah',c:'#b39ddb'},{k:'lain',l:'Alasan lain',c:'#9aa5b8'}];
-let fp = '';
+let fp = '', src = '';
+const LABEL = {'':'Penerima', pendaftar:'Pendaftar'}, nm = () => LABEL[src].toLowerCase();
 const stOf = k => ST.find(s => s.k === k), labelOf = k => stOf(k) ? stOf(k).l : '';
 
 // ===== Loader dengan persentase =====
@@ -225,7 +231,9 @@ async function load(full){
   if(API_URL.startsWith('PASTE')){ $('upd').textContent = 'Isi dulu API_URL di file HTML.'; busy = false; return; }
   L.start(full ? 'Memuat data penerima' : 'Memperbarui data', full);
   try{
-    const r = await fetch(API_URL); data = await r.json();
+    const my = src; const r = await fetch(API_URL + '?src=' + my); const j = await r.json();
+    if(my !== src){ L.done(); busy = false; return load(true); }
+    data = j;
     data.forEach(x => x.p = normPhone(x.wa));
     $('upd').textContent = 'Live · diperbarui ' + new Date().toLocaleTimeString('id-ID');
     fillSel(); render(first || full); first = false;
@@ -294,13 +302,13 @@ function renderRef(anim){
   const r = $('fr').value, box = $('rc'); if(!r){ box.innerHTML = ''; return; }
   const rs = data.filter(x => x.ref.trim() === r), cnt = {}; rs.forEach(x => { const k = x.prog||'none'; cnt[k] = (cnt[k]||0)+1; });
   const items = [{k:'none',l:'Belum ada status',c:'#c3cad8'}].concat(ST);
-  box.innerHTML = '<div class="rh">Referal <b>'+esc(r)+'</b> · '+rs.length+' penerima</div><div class="rcs">' +
+  box.innerHTML = '<div class="rh">Referal <b>'+esc(r)+'</b> · '+rs.length+' '+nm()+'</div><div class="rcs">' +
     items.map((i,n) => '<div class="rcard'+(anim?' in':'')+'" data-f="'+i.k+'" style="--c:'+i.c+';--i:'+n+'"><span>'+i.l+'</span><b data-n="'+(cnt[i.k]||0)+'">'+(anim?0:(cnt[i.k]||0))+'</b></div>').join('') + '</div>';
   if(anim) box.querySelectorAll('b[data-n]').forEach(b => count(b, +b.dataset.n));
 }
 function progSentence(f){
   const p = ST.map(s => [s, f.filter(x => x.prog===s.k).length]).filter(a => a[1]).map(a => a[1]+' '+a[0].l.toLowerCase());
-  return p.length ? 'Progres: ' + p.join(', ') + '.' : 'Belum ada penerima yang diberi status progres.';
+  return p.length ? 'Progres: ' + p.join(', ') + '.' : 'Belum ada data yang diberi status progres.';
 }
 async function setProg(key, val){
   const x = data.find(i => i.key===key); if(!x) return;
@@ -341,8 +349,8 @@ function exportXlsx(){
     'Status':x.done?'Sudah dihubungi':'Belum','Progres':labelOf(x.prog),'Dihubungi oleh':x.admin||'','Waktu dihubungi':x.waktu||'','Catatan':x.note||''}));
   if(!rows.length){ toast('Tidak ada data untuk diekspor'); return; }
   const ws = XLSX.utils.json_to_sheet(rows); ws['!cols'] = [24,18,20,18,16,16,20,40].map(w=>({wch:w}));
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Penerima');
-  XLSX.writeFile(wb, 'penerima-' + new Date().toISOString().slice(0,10) + '.xlsx');
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, LABEL[src]);
+  XLSX.writeFile(wb, (src||'penerima') + '-' + new Date().toISOString().slice(0,10) + '.xlsx');
   toast('Excel diunduh (' + rows.length + ' baris)');
 }
 
@@ -355,12 +363,12 @@ function exportImg(){
   const dt = new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const fl = [$('fd').value&&'daerah '+$('fd').value, $('fr').value&&'referal '+$('fr').value, $('fs').value&&'status '+$('fs').value, $('q').value&&'kata "'+$('q').value+'"'].filter(Boolean);
   const paras = [
-    'Per '+dt+', terdapat '+n+' penerima'+(fl.length?' dengan filter '+fl.join(', '):'')+'.',
+    'Per '+dt+', terdapat '+n+' '+nm()+(fl.length?' dengan filter '+fl.join(', '):'')+'.',
     done+' orang ('+pc+'%) sudah dihubungi lewat WhatsApp, dan '+pend+' orang masih menunggu untuk dihubungi.',
     'Daerah terbanyak di Jepang: '+top('daerah')+'.',
     'Referal teratas: '+top('ref')+'.',
     progSentence(f),
-    nts+' penerima punya catatan'+(inv?', dan '+inv+' nomor WhatsApp perlu dicek karena formatnya tidak valid':'')+'.'];
+    nts+' '+nm()+' punya catatan'+(inv?', dan '+inv+' nomor WhatsApp perlu dicek karena formatnya tidak valid':'')+'.'];
   const W=1080, pad=80, mw=W-pad*2, F='system-ui,-apple-system,"Segoe UI",sans-serif';
   const c = document.createElement('canvas'); let g = c.getContext('2d'); g.font = '30px '+F;
   const wrap = t => { const o=[]; let l=''; t.split(' ').forEach(w=>{ const tt=l?l+' '+w:w; if(g.measureText(tt).width>mw&&l){o.push(l);l=w;} else l=tt; }); o.push(l); return o; };
@@ -370,7 +378,7 @@ function exportImg(){
   [[100,100,420,'#cfd8ff'],[W-60,H*.45,380,'#c9f3e3'],[W*.3,H-40,360,'#ffe3d3']].forEach(([x,y,r,col])=>{ const gr=g.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,col); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,W,H); });
   g.fillStyle = 'rgba(255,255,255,.7)'; g.strokeStyle = 'rgba(190,200,240,.8)'; g.lineWidth = 2;
   g.beginPath(); g.roundRect(40,40,W-80,H-80,36); g.fill(); g.stroke();
-  g.fillStyle = '#1d2433'; g.font = 'bold 54px '+F; g.fillText('Rangkuman Penerima', pad, 135);
+  g.fillStyle = '#1d2433'; g.font = 'bold 54px '+F; g.fillText('Rangkuman '+LABEL[src], pad, 135);
   g.fillStyle = '#6b7488'; g.font = '26px '+F; g.fillText(dt, pad, 180);
   g.fillStyle = '#e6e9ff'; g.beginPath(); g.roundRect(pad,220,mw,28,14); g.fill();
   const gr = g.createLinearGradient(pad,0,pad+mw,0); gr.addColorStop(0,'#7b8cff'); gr.addColorStop(1,'#5fd3b0');
@@ -378,9 +386,16 @@ function exportImg(){
   g.fillStyle = '#1d2433'; g.font = 'bold 32px '+F; g.fillText(pc+'% sudah dihubungi', pad, 300);
   g.font = '30px '+F; let y = 370;
   blocks.forEach(b => { b.forEach(l => { g.fillText(l, pad, y); y += 44; }); y += 22; });
-  g.fillStyle = '#6b7488'; g.font = '22px '+F; g.fillText('Dibuat dari Dashboard Penerima', pad, H-70);
-  c.toBlob(b => { const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='rangkuman-penerima-'+new Date().toISOString().slice(0,10)+'.png'; a.click(); toast('Gambar rangkuman diunduh'); });
+  g.fillStyle = '#6b7488'; g.font = '22px '+F; g.fillText('Dibuat dari Dashboard '+LABEL[src], pad, H-70);
+  c.toBlob(b => { const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='rangkuman-'+(src||'penerima')+'-'+new Date().toISOString().slice(0,10)+'.png'; a.click(); toast('Gambar rangkuman diunduh'); });
 }
+$('tabs').addEventListener('click', async e => {
+  const b = e.target.closest('.tab'); if(!b || b.dataset.s === src) return;
+  src = b.dataset.s; document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t === b));
+  $('ttl').textContent = 'Dashboard ' + LABEL[src]; document.title = 'Dashboard ' + LABEL[src];
+  ['q','fd','fr','fs'].forEach(id => $(id).value = ''); fp = ''; shown = PAGE; data = []; render(false);
+  while(busy) await wait(100); load(true);
+});
 $('xl').onclick = exportXlsx; $('im').onclick = exportImg;
 load(true);
 </script>
