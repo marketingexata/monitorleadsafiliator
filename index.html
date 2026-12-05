@@ -85,6 +85,20 @@ textarea:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px rgba(123,1
 .tab{padding:8px 22px;border-radius:999px;background:transparent;color:var(--mute);box-shadow:none;transition:all .3s}
 .tab:hover{box-shadow:none;transform:none;color:var(--ink)}
 .tab.on{background:linear-gradient(135deg,#8c9bff,#a9b6ff);color:#fff;box-shadow:0 4px 12px rgba(123,140,255,.35)}
+.fold{margin-bottom:14px}
+.ft::before{content:"▸";display:inline-block;margin-right:8px;transition:transform .3s}
+.fold.open .ft::before{transform:rotate(90deg)}
+.foldbody{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s ease}
+.fold.open .foldbody{grid-template-rows:1fr}
+.foldbody>div{overflow:hidden;min-height:0}
+.fold.open .foldbody>div{padding-top:12px}
+.chart{padding:14px 16px;margin-bottom:16px}
+.brow{display:grid;grid-template-columns:160px 1fr 36px 44px;align-items:center;gap:8px;padding:3px 6px;border-radius:10px;cursor:pointer;transition:background .2s;font-size:13px}
+.brow:hover{background:rgba(123,140,255,.08)}.brow.on{background:rgba(123,140,255,.15)}
+.bt{height:14px;border-radius:999px;background:rgba(160,170,210,.18);overflow:hidden}
+.bf{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 65%,#fff),var(--c));transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.brow b{text-align:right}.brow em{font-style:normal;color:var(--mute);font-size:12px;text-align:right}
+@media(max-width:760px){.brow{grid-template-columns:112px 1fr 30px 40px;font-size:12px}}
 /* loader */
 #ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.55);backdrop-filter:blur(8px);z-index:50;opacity:0;pointer-events:none;transition:opacity .35s}
 #ov.on{opacity:1;pointer-events:auto}
@@ -125,16 +139,16 @@ textarea:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px rgba(123,1
 
 <div class="wrap">
  <header>
-  <div><h1 id="ttl">Dashboard </h1><div class="sub"><i class="live"></i><span id="upd">Menyiapkan…</span></div></div>
+  <div><h1 id="ttl">Dashboard Penerima</h1><div class="sub"><i class="live"></i><span id="upd">Menyiapkan…</span></div></div>
   <div class="tools"><button class="sec" id="xl">⬇ Excel</button><button class="sec" id="im">🖼 Gambar rangkuman</button></div>
  </header>
- <div class="tabs glass" id="tabs"><button class="tab on" data-s="">Penerima</button><button class="tab" data-s="pendaftar">LPK</button></div>
+ <div class="tabs glass" id="tabs"><button class="tab on" data-s="">UMUM</button><button class="tab" data-s="pendaftar">LPK</button></div>
  <div class="stats">
   <div class="stat glass"><span>Total</span><b id="sT">0</b></div>
   <div class="stat glass"><span>Belum dihubungi</span><b id="sB">0</b></div>
   <div class="stat glass y"><span>Sudah dihubungi</span><b id="sS">0</b></div>
  </div>
- <div class="pf" id="pf"></div>
+ <div class="fold" id="fold"><button class="sec ft" id="ft">Kartu status</button><div class="foldbody"><div><div class="pf" id="pf"></div><div id="rc"></div></div></div></div>
  <div class="bar glass">
   <input id="q" type="search" placeholder="Cari nama, nomor, daerah, referal…" aria-label="Cari">
   <select id="fd" aria-label="Daerah di Jepang"></select>
@@ -142,7 +156,7 @@ textarea:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px rgba(123,1
   <select id="fs" aria-label="Status"><option value="">Semua kontak WA</option><option value="belum">Belum dihubungi</option><option value="sudah">Sudah dihubungi</option></select>
   <button id="rf">Muat ulang</button>
  </div>
- <div id="rc"></div>
+ <div class="chart glass" id="ch"></div>
  <div class="tbl glass">
   <table>
    <thead><tr><th>Nama</th><th>WhatsApp</th><th>Daerah di Jepang</th><th>Referal dari</th><th>Status WA</th><th>Progres</th><th>Catatan</th></tr></thead>
@@ -259,7 +273,7 @@ function render(anim){
   count($('sT'), data.length);
   count($('sS'), data.filter(x=>x.done).length);
   count($('sB'), data.filter(x=>!x.done).length);
-  renderChips(); renderRef(anim);
+  renderChips(); renderRef(anim); renderChart(anim);
   const f = filtered(), part = f.slice(0, shown);
   $('tb').innerHTML = part.length ? part.map((x,i) => {
     const wa = x.p ? '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/'+x.p+'" data-k="'+esc(x.key)+'">+'+x.p+'</a>'
@@ -319,6 +333,20 @@ async function setProg(key, val){
 $('tb').addEventListener('change', e => { const p = e.target.closest('.ps'); if(p) setProg(p.dataset.p, p.value); });
 const pick = e => { const b = e.target.closest('[data-f]'); if(!b) return; fp = (b.dataset.f===fp && fp!=='') ? '' : b.dataset.f; render(false); };
 $('pf').addEventListener('click', pick); $('rc').addEventListener('click', pick);
+
+// ===== Grafik batang status =====
+function renderChart(anim){
+  const keep = fp; fp = ''; const base = filtered(); fp = keep;
+  const r = $('fr').value, total = base.length, cnt = {};
+  base.forEach(x => { const k = x.prog||'none'; cnt[k] = (cnt[k]||0)+1; });
+  const items = [{k:'none',l:'Belum ada status',c:'#c3cad8'}].concat(ST), max = Math.max(1, ...items.map(i => cnt[i.k]||0));
+  $('ch').innerHTML = '<div class="rh">Grafik status · <b>'+(r?'Referal '+esc(r):'Semua referal')+'</b> · '+total+' '+nm()+' (sesuai filter aktif)</div>' +
+    items.map(i => { const n = cnt[i.k]||0, w = n ? Math.max(2, n/max*100) : 0, pc = total ? Math.round(n/total*100) : 0;
+      return '<div class="brow'+(fp===i.k?' on':'')+'" data-f="'+i.k+'"><span>'+i.l+'</span><div class="bt"><i class="bf" data-w="'+w+'" style="--c:'+i.c+';width:'+(anim?0:w)+'%"></i></div><b>'+n+'</b><em>'+pc+'%</em></div>'; }).join('');
+  if(anim) requestAnimationFrame(() => requestAnimationFrame(() => $('ch').querySelectorAll('.bf').forEach(b => b.style.width = b.dataset.w + '%')));
+}
+$('ch').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if(!b) return; fp = (b.dataset.f===fp && fp!=='') ? '' : b.dataset.f; render(false); });
+$('ft').onclick = () => $('fold').classList.toggle('open');
 
 // ===== Catatan =====
 let curKey = null;
