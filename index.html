@@ -190,6 +190,7 @@ let data = [], shown = PAGE, busy = false, first = true;
 const $ = id => document.getElementById(id);
 const ST = [{k:'hadir',l:'Konfirmasi kehadiran',c:'#5fd3b0'},{k:'link',l:'Kirim link registrasi',c:'#7b8cff'},{k:'manual',l:'Sedang isi form manual',c:'#ffb27a'},{k:'formdone',l:'Sudah isi form manual',c:'#6ec6e6'},{k:'regdone',l:'Registrasi done',c:'#4cc38a'},{k:'bingung',l:'Tidak tahu harus diambil',c:'#f0a6ca'},{k:'tidak',l:'Tidak bisa datang',c:'#ff8fa3'},{k:'salah',l:'Nomor salah',c:'#b39ddb'},{k:'lain',l:'Alasan lain',c:'#9aa5b8'}];
 let fp = '', src = '';
+const TARGET = 500, pct = n => +(n/TARGET*100).toFixed(1); // target keseluruhan untuk grafik
 const LABEL = {'':'Penerima', pendaftar:'Pendaftar'}, nm = () => LABEL[src].toLowerCase();
 const stOf = k => ST.find(s => s.k === k), labelOf = k => stOf(k) ? stOf(k).l : '';
 
@@ -339,9 +340,9 @@ function renderChart(anim){
   const keep = fp; fp = ''; const base = filtered(); fp = keep;
   const r = $('fr').value, total = base.length, cnt = {};
   base.forEach(x => { const k = x.prog||'none'; cnt[k] = (cnt[k]||0)+1; });
-  const items = [{k:'none',l:'Belum ada status',c:'#c3cad8'}].concat(ST), max = Math.max(1, ...items.map(i => cnt[i.k]||0));
-  $('ch').innerHTML = '<div class="rh">Grafik status · <b>'+(r?'Referal '+esc(r):'Semua referal')+'</b> · '+total+' '+nm()+' (sesuai filter aktif)</div>' +
-    items.map(i => { const n = cnt[i.k]||0, w = n ? Math.max(2, n/max*100) : 0, pc = total ? Math.round(n/total*100) : 0;
+  const items = [{k:'none',l:'Belum ada status',c:'#c3cad8'}].concat(ST);
+  $('ch').innerHTML = '<div class="rh">Grafik status · <b>'+(r?'Referal '+esc(r):'Semua referal')+'</b> · target '+TARGET+' · terdata '+total+' ('+pct(total)+'%) sesuai filter aktif</div>' +
+    items.map(i => { const n = cnt[i.k]||0, w = n ? Math.min(100, Math.max(2, n/TARGET*100)) : 0, pc = pct(n);
       return '<div class="brow'+(fp===i.k?' on':'')+'" data-f="'+i.k+'"><span>'+i.l+'</span><div class="bt"><i class="bf" data-w="'+w+'" style="--c:'+i.c+';width:'+(anim?0:w)+'%"></i></div><b>'+n+'</b><em>'+pc+'%</em></div>'; }).join('');
   if(anim) requestAnimationFrame(() => requestAnimationFrame(() => $('ch').querySelectorAll('.bf').forEach(b => b.style.width = b.dataset.w + '%')));
 }
